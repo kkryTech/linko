@@ -6,8 +6,10 @@ import (
 	"flag"
 	"fmt"
 	"log/slog"
+	"net/url"
 	"os"
 	"os/signal"
+	"slices"
 	"syscall"
 	"time"
 
@@ -48,7 +50,19 @@ func main() {
 
 func run(ctx context.Context, cancel context.CancelFunc, httpPort int, dataDir string) int {
 	// stdLogger := slog.New(slog.NewTextHandler(os.Stderr, nil))
-
+	// h := otelhttp.NewHandler(mux, "http.server")
+	shutdownTracing := func(context.Context) error { return nil }
+	f, err := initTracing(ctx)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "failed to initialize tracing: %v\n", err)
+	} else {
+		shutdownTracing = f
+	}
+	defer func() {
+		if err := shutdownTracing(ctx); err != nil {
+			fmt.Fprintf(os.Stderr, "%v", err)
+		}
+	}()
 	logger, closer, err := initializeLogger("LINKO_LOG_FILE")
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "failed to open access log: %v\n", err)
@@ -95,11 +109,6 @@ func run(ctx context.Context, cancel context.CancelFunc, httpPort int, dataDir s
 
 func initializeLogger(envvar string) (*slog.Logger, closeFunc, error) {
 	if linkoLogFilename, ok := os.LookupEnv(envvar); ok {
-		// linkoLogFile, err := os.OpenFile(linkoLogFilename, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0666)
-		// if err != nil {
-		// 	return nil, nil, err
-		// }
-		// bufferedFile := bufio.NewWriterSize(linkoLogFile, 8192)
 		logger := &lumberjack.Logger{
 			Filename:   linkoLogFilename,
 			MaxSize:    1,
@@ -119,13 +128,6 @@ func initializeLogger(envvar string) (*slog.Logger, closeFunc, error) {
 			Level:       slog.LevelInfo,
 			ReplaceAttr: errorWithStack,
 		})
-		// target := io.MultiWriter(os.Stderr, bufferedFile)
-		// return slog.New(slog.NewMultiHandler(debugHandler, infoHandler)), func() error {
-		// 	if err := bufferedFile.Flush(); err != nil {
-		// 		return err
-		// 	}
-		// 	return linkoLogFile.Close()
-		// }, nil
 		return slog.New(slog.NewMultiHandler(debugHandler, infoHandler)), func() error { return logger.Close() }, nil
 	}
 
@@ -145,37 +147,30 @@ func errorWithStack(groups []string, a slog.Attr) slog.Attr {
 			errs := multiErr.Unwrap()
 			var errGroups []slog.Attr
 			for i, e := range errs {
-				// attr := []slog.Attr{{
-				// 	Key:   "message",
-				// 	Value: slog.StringValue(errs[i].Error()),
-				// }}
-				// attr = append(attr, linkoerror.Attrs(errs[i])...)
-				// if stackErr, ok := errors.AsType[stackTracer](errs[i]); ok {
-				// 	attr = append(attr, slog.Attr{
-				// 		Key:   "stack_trace",
-				// 		Value: slog.StringValue(fmt.Sprintf("%+v", stackErr.StackTrace())),
-				// 	})
-				// }
 				attr := someHelper(e)
 				errGroups = append(errGroups, slog.GroupAttrs(fmt.Sprintf("error_%d", i+1), attr...))
 			}
 			return slog.GroupAttrs("errors", errGroups...)
 		}
 
-		// attr := []slog.Attr{{
-		// 	Key:   "message",
-		// 	Value: slog.StringValue(err.Error()),
-		// }}
-		// attr = append(attr, linkoerror.Attrs(err)...)
-		// if stackErr, ok := errors.AsType[stackTracer](err); ok {
-		// 	attr = append(attr, slog.Attr{
-		// 		Key:   "stack_trace",
-		// 		Value: slog.StringValue(fmt.Sprintf("%+v", stackErr.StackTrace())),
-		// 	})
-		// }
 		attr := someHelper(err)
 		return slog.GroupAttrs("error", attr...)
 	}
+
+	var sensitiveKeys = []string{"password", "key", "apikey", "secret", "pin", "creditcardno", "user"}
+	if slices.Contains(sensitiveKeys, a.Key) {
+		return slog.String(a.Key, "[REDACTED]")
+	}
+
+	if a.Value.Kind() == slog.KindString {
+		if u, err := url.Parse(a.Value.String()); err == nil {
+			if _, hasPassword := u.User.Password(); hasPassword {
+				u.User = url.UserPassword(u.User.Username(), "[REDACTED]")
+				return slog.String(a.Key, u.String())
+			}
+		}
+	}
+
 	return a
 }
 

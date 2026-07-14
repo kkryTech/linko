@@ -7,9 +7,12 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/http/pprof"
 	"os"
 
 	"boot.dev/linko/internal/store"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 )
 
 type server struct {
@@ -23,10 +26,11 @@ func newServer(store store.Store, port int, logger *slog.Logger, cancel context.
 	mux := http.NewServeMux()
 
 	// stdLog := log.New(os.Stderr, "DEBUG: ", log.LstdFlags)
+	// h := otelhttp.NewHandler(mux, "http.server") // <-- this is the magic!
 
 	srv := &http.Server{
 		Addr:    fmt.Sprintf(":%d", port),
-		Handler: requestId(requestLogger(logger)(mux)),
+		Handler: otelhttp.NewHandler(metricsMiddleware(requestId(requestLogger(logger)(mux))), "http.server"),
 	}
 
 	s := &server{
@@ -43,6 +47,11 @@ func newServer(store store.Store, port int, logger *slog.Logger, cancel context.
 	mux.Handle("GET /api/urls", s.authMiddleware(http.HandlerFunc(s.handlerListURLs)))
 	mux.HandleFunc("GET /{shortCode}", s.handlerRedirect)
 	mux.HandleFunc("POST /admin/shutdown", s.handlerShutdown)
+
+	mux.Handle("GET /metrics", promhttp.Handler())
+
+	mux.Handle("GET /debug/pprof/", s.authMiddleware(http.HandlerFunc(pprof.Index)))
+	mux.Handle("GET /debug/pprof/profile", s.authMiddleware(http.HandlerFunc(pprof.Profile)))
 
 	return s
 }

@@ -1,0 +1,32 @@
+File: linko
+Build ID: df68a1921238cb9d67b2dea050f14f74ab735a58
+Type: cpu
+Time: 2026-07-13 13:28:54 CEST
+Duration: 30.01s, Total samples = 15.94s (53.11%)
+Showing nodes accounting for 15.79s, 99.06% of 15.94s total
+Dropped 120 nodes (cum <= 0.08s)
+      flat  flat%   sum%        cum   cum%
+    15.29s 95.92% 95.92%     15.29s 95.92%  golang.org/x/crypto/blowfish.encryptBlock
+     0.38s  2.38% 98.31%     15.67s 98.31%  golang.org/x/crypto/blowfish.ExpandKey
+     0.12s  0.75% 99.06%      0.12s  0.75%  internal/runtime/syscall/linux.Syscall6
+         0     0% 99.06%      0.09s  0.56%  bufio.(*Writer).Flush
+         0     0% 99.06%     15.67s 98.31%  golang.org/x/crypto/bcrypt.GenerateFromPassword
+         0     0% 99.06%     15.67s 98.31%  golang.org/x/crypto/bcrypt.bcrypt
+         0     0% 99.06%     15.67s 98.31%  golang.org/x/crypto/bcrypt.expensiveBlowfishSetup
+         0     0% 99.06%     15.67s 98.31%  golang.org/x/crypto/bcrypt.newFromPassword
+         0     0% 99.06%      0.09s  0.56%  internal/poll.(*FD).Write
+         0     0% 99.06%      0.10s  0.63%  internal/poll.ignoringEINTRIO (inline)
+         0     0% 99.06%     15.71s 98.56%  main.(*server).handlerRedirect
+         0     0% 99.06%     15.73s 98.68%  main.newServer.metricsMiddleware.func4
+         0     0% 99.06%     15.72s 98.62%  main.newServer.newServer.requestLogger.func1.func2
+         0     0% 99.06%     15.72s 98.62%  main.newServer.requestId.func3
+         0     0% 99.06%      0.09s  0.56%  net.(*conn).Write
+         0     0% 99.06%      0.09s  0.56%  net.(*netFD).Write
+         0     0% 99.06%     15.71s 98.56%  net/http.(*ServeMux).ServeHTTP
+         0     0% 99.06%     15.81s 99.18%  net/http.(*conn).serve
+         0     0% 99.06%     15.73s 98.68%  net/http.HandlerFunc.ServeHTTP
+         0     0% 99.06%     15.73s 98.68%  net/http.serverHandler.ServeHTTP
+         0     0% 99.06%      0.12s  0.75%  syscall.RawSyscall6
+         0     0% 99.06%      0.12s  0.75%  syscall.Syscall
+         0     0% 99.06%      0.09s  0.56%  syscall.Write (inline)
+         0     0% 99.06%      0.09s  0.56%  syscall.write
